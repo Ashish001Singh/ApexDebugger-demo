@@ -1,23 +1,28 @@
 import { LightningElement, track } from 'lwc';
+import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import search from '@salesforce/apex/AccountLookupController.search';
 
 export default class AccountLookup extends LightningElement {
     @track results = [];
-    @track error;
 
     // Fires on every keystroke in the search box.
     handleSearch(event) {
-        const term = event.target.value; // ← untrusted user input
+        const term = event.target.value;
 
-        // Passes the raw term across the seam into Apex, which concatenates it
-        // into a dynamic SOQL query. This is the LWC end of the injection path.
-        search({ searchKey: term, sObjectApiName: 'Account' })
+        // The controller binds this value into the query, so it can't be
+        // injected. Errors are surfaced to the user via a toast.
+        search({ searchKey: term })
             .then((res) => {
                 this.results = res;
-                this.error = undefined;
             })
-            .catch((err) => {
-                this.error = err;
+            .catch((error) => {
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Search failed',
+                        message: error?.body?.message ?? 'Please try again.',
+                        variant: 'error'
+                    })
+                );
             });
     }
 }
