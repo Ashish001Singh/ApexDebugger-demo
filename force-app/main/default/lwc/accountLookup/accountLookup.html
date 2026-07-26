@@ -1,0 +1,19 @@
+<template>
+    <lightning-input
+        type="search"
+        label="Search accounts"
+        onchange={handleSearch}
+    ></lightning-input>
+
+    <template if:true={results}>
+        <ul>
+            <template for:each={results} for:item="row">
+                <li key={row.Id}>{row.Name}</li>
+            </template>
+        </ul>
+    </template>
+
+    <template if:true={error}>
+        <p class="slds-text-color_error">Something went wrong.</p>
+    </template>
+</template>
