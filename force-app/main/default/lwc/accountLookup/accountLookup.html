@@ -1,0 +1,15 @@
+<template>
+    <lightning-input
+        type="search"
+        label="Search accounts"
+        onchange={handleSearch}
+    ></lightning-input>
+
+    <template if:true={results}>
+        <ul>
+            <template for:each={results} for:item="row">
+                <li key={row.Id}>{row.Name}</li>
+            </template>
+        </ul>
+    </template>
+</template>
