@@ -1,0 +1,58 @@
+name: ApexDebugger review
+
+# Advisory AI review of changed Apex + LWC on every PR. Checks out the
+# ApexDebugger tool from its own repo, runs it against the files changed here,
+# and posts the findings (incl. cross-language injection + a rollup summary)
+# as a PR comment. Needs an OPENAI_API_KEY secret on THIS repo.
+
+on:
+  pull_request:
+    paths:
+      - "**.cls"
+      - "**.trigger"
+      - "**.js"
+      - "**.html"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: _tool
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      # 1. the Salesforce code being reviewed (this repo)
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 2. the ApexDebugger tool, into ./_tool
+      - uses: actions/checkout@v4
+        with:
+          repository: Ashish001Singh/ApexDebugger
+          path: _tool
+
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - run: uv sync --project _tool
+
+      - name: Collect changed reviewable files
+        id: changed
+        run: |
+          FILES=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- '*.cls' '*.trigger' '*.js' '*.html' | tr '\n' ' ')
+          echo "files=$FILES" >> "$GITHUB_OUTPUT"
+
+      # cwd stays the demo repo root, so review_pr.py resolves referenced
+      # controllers from THIS repo; PYTHONPATH=_tool lets it import the tool.
+      - name: Run ApexDebugger review
+        if: steps.changed.outputs.files != ''
+        run: uv run --project _tool python _tool/scripts/review_pr.py ${{ steps.changed.outputs.files }} > review.md
+
+      - name: Post review comment
+        if: steps.changed.outputs.files != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file review.md
